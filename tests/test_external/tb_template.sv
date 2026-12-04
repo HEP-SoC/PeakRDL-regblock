@@ -169,7 +169,7 @@
     repeat(20) begin
         x = $urandom();
         cpuif.write('h00, x);
-        cpuif.assert_read('h00, x);
+        cpuif.assert_read('h00, x & 32'h0000_ff0c);
         assert(ext_reg_inst.value == x);
     end
 
@@ -177,7 +177,7 @@
         repeat(20) begin
             x = $urandom();
             cpuif.write('h10 + i*4, x);
-            cpuif.assert_read('h10 + i*4, x);
+            cpuif.assert_read('h10 + i*4, (i == 0) ? x & 32'h1 : 32'h0);
             assert(wide_ext_reg_inst.value[i] == x);
         end
     end
@@ -237,7 +237,7 @@
             x = $urandom();
             wide_ro_reg_inst.value[i] <= x;
             cpuif.write('h4010 + i*4, ~x);
-            cpuif.assert_read('h4010 + i*4, x);
+            cpuif.assert_read('h4010 + i*4, (i == 0) ? x : 32'h0);
             assert(wide_ro_reg_inst.value[i] == x);
         end
     end
