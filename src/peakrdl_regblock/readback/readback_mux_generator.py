@@ -5,6 +5,7 @@ from systemrdl.walker import WalkerAction
 
 from ..forloop_generator import RDLForLoopGenerator
 from ..utils import SVInt, do_bitswap, do_slice
+from ..identifier_filter import kw_filter as kwf
 
 if TYPE_CHECKING:
     from ..exporter import DesignState, RegblockExporter
@@ -120,17 +121,26 @@ class ReadbackMuxGenerator(RDLForLoopGenerator):
                 conditional = self.get_addr_compare_conditional(addr)
                 var = self.get_readback_data_var(addr)
                 self.add_content(f"if({conditional}) begin")
-                self.add_content(f"    {var} = {data};")
+                subword_low = subword_idx * accesswidth
+                subword_high = subword_low + accesswidth - 1
+                for field in node.fields():
+                    if not field.is_sw_readable:
+                        continue
+                    if field.high < subword_low or field.low > subword_high:
+                        continue
+                    high = min(field.high, subword_high) - subword_low
+                    low = max(field.low, subword_low) - subword_low
+                    self.add_content(f"    {var}[{high}:{low}] = {data}[{high}:{low}];")
                 self.add_content("end")
         else:
             addr = self._get_address_str(node)
             conditional = self.get_addr_compare_conditional(addr)
             var = self.get_readback_data_var(addr)
             self.add_content(f"if({conditional}) begin")
-            if regwidth < self.exp.cpuif.data_width:
-                self.add_content(f"    {var}[{regwidth-1}:0] = {data};")
-            else:
-                self.add_content(f"    {var} = {data};")
+            for field in node.fields():
+                if not field.is_sw_readable:
+                    continue
+                self.add_content(f"    {var}[{field.high}:{field.low}] = {data}.{kwf(field.inst_name)};")
             self.add_content("end")
 
 
